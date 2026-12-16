@@ -116,14 +116,18 @@
             </div>
           </nav>
 
-          <button
-            type="button"
-            class="nav-create-btn"
-            (click)="openCreateModal()"
-            title="Create Issue (Press 'c')"
-          >
-            {{ 'nav.create' | i18n }}
-          </button>
+          @if (!api.isGuest()) {
+            <button
+              type="button"
+              class="nav-create-btn"
+              (click)="openCreateModal()"
+              title="Create Issue (Press 'c')"
+            >
+              {{ 'nav.create' | i18n }}
+            </button>
+          } @else {
+            <span class="nav-sprint-pill" title="Signed in with read-only Guest account">Read-Only</span>
+          }
         }
       </div>
 
@@ -441,16 +445,18 @@
 
     @if (openNavMenu() === 'mobile' && user.user_type !== 'PORTAL_CUSTOMER') {
       <div class="nav-mobile-drawer" (click)="$event.stopPropagation()">
-        <div class="nav-mobile-actions">
-          <button
-            type="button"
-            class="nav-create-btn u-w-full"
-            style="justify-content: center;"
-            (click)="closeAllMenus(); openCreateModal()"
-          >
-            {{ 'nav.create' | i18n }}
-          </button>
-        </div>
+        @if (!api.isGuest()) {
+          <div class="nav-mobile-actions">
+            <button
+              type="button"
+              class="nav-create-btn u-w-full"
+              style="justify-content: center;"
+              (click)="closeAllMenus(); openCreateModal()"
+            >
+              {{ 'nav.create' | i18n }}
+            </button>
+          </div>
+        }
 
         <div class="nav-dropdown-section-label">Workspace</div>
         <a routerLink="/dashboards" routerLinkActive="active" class="nav-dropdown-item"><app-icon name="dashboard" [size]="15" /> {{ 'nav.dashboards' | i18n }}</a>

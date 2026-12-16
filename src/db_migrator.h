@@ -12,7 +12,7 @@
 
 namespace db {
 
-static constexpr int LATEST_SCHEMA_VERSION = 27;
+static constexpr int LATEST_SCHEMA_VERSION = 28;
 
 struct migration_step {
     int version;
@@ -157,6 +157,11 @@ inline const std::vector<migration_step> &get_migrations() {
             27,
             "db/migrations/027_custom_field_user_picker_grantees.sql",
             "Custom Field User Picker Grantees and work_item_custom_fields view"
+        },
+        {
+            28,
+            "db/migrations/028_guest_readonly_account.sql",
+            "Built-in read-only Guest account (guest/guest) and Guest browse grants"
         },
     };
     static const bool initialized = []() {

@@ -12,7 +12,7 @@ import { BoardColumn, WorkItem } from '../../models/jira.models';
       class="issue-card kanban-card"
       [attr.data-item-key]="item.key"
       [attr.data-item-id]="item.id"
-      draggable="true"
+      [attr.draggable]="draggable"
       [style.border-left-color]="colorStrip"
       [class.dragging]="isDragging"
       (dragstart)="dragStarted.emit($event)"
@@ -128,6 +128,7 @@ export class BoardCardComponent {
   @Input({ required: true }) item!: WorkItem;
   @Input() col: BoardColumn | null = null;
   @Input() colorStrip = 'transparent';
+  @Input() draggable = true;
   @Input() isDragging = false;
   @Input() showComponents = false;
   @Input() showFixVersions = false;

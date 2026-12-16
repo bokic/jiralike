@@ -129,6 +129,9 @@ import { ApiService } from '../../services/api.service';
             <button type="submit" class="btn btn-primary btn-block btn-lg" [disabled]="loading()">
               {{ loading() ? 'Signing in...' : 'Sign In' }}
             </button>
+            <p style="margin: 10px 0 0 0; text-align: center; font-size: 12px; color: var(--text-secondary);">
+              Default read-only credentials pre-filled (<code>guest</code> / <code>guest</code>)
+            </p>
           </form>
 
           <!-- Enterprise SSO Login Section -->
@@ -184,8 +187,8 @@ export class LoginComponent implements OnInit {
   readonly api = inject(ApiService);
   private readonly router = inject(Router);
 
-  username = '';
-  password = '';
+  username = 'guest';
+  password = 'guest';
   readonly loading = signal(false);
   readonly errorMsg = signal('');
 

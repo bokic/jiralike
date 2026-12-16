@@ -472,8 +472,9 @@ export class App implements OnInit, OnDestroy {
       },
     ];
 
-    if (!q) return all;
-    return all.filter(
+    const visible = this.api.isGuest() ? all.filter((c) => c.id !== 'create_issue') : all;
+    if (!q) return visible;
+    return visible.filter(
       (c) =>
         c.title.toLowerCase().includes(q) ||
         c.category.toLowerCase().includes(q) ||
@@ -504,6 +505,10 @@ export class App implements OnInit, OnDestroy {
   // Quick Create Issue Modal
   // =========================================================================
   openCreateModal(): void {
+    if (this.api.isGuest()) {
+      this.ui.toast('Read-only access: Guest account cannot modify data', 'warning');
+      return;
+    }
     this.createDraft = {
       project_id: 1,
       type: 'Task',
@@ -592,6 +597,10 @@ export class App implements OnInit, OnDestroy {
   }
 
   openQuickAssign(): void {
+    if (this.api.isGuest()) {
+      this.ui.toast('Read-only access: Guest account cannot modify data', 'warning');
+      return;
+    }
     this.assignTargetUser.set(this.api.currentUser()?.id || null);
     this.showQuickAssignModal.set(true);
   }

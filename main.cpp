@@ -920,6 +920,13 @@ static void handle_setup_init(backend::wsworker *worker,
         ins_admin.step_done();
         admin_id = static_cast<int>(conn.last_insert_rowid());
 
+        auto ins_guest = conn.prepare(R"SQL(
+            INSERT OR IGNORE INTO users (username, email, password_hash, display_name, role, avatar_color, user_type)
+            VALUES ('guest', 'guest@jiralike.local', ?, 'Guest', 'Guest', '#6B778C', 'INTERNAL');
+        )SQL");
+        ins_guest.bind_text(1, utils::hash_password("guest"));
+        ins_guest.step_done();
+
         auto ins_proj = conn.prepare(R"SQL(
             INSERT INTO projects (key, name, description, lead_user_id, issue_seq)
             VALUES (?, ?, ?, ?, 0);
@@ -4236,6 +4243,13 @@ static bool evaluate_transition_conditions(db::sqlite_db &conn,
                                            int item_assignee_id,
                                            const auth_user &u_auth,
                                            std::vector<std::string> &blocked_reasons) {
+    if (u_auth.authenticated &&
+        (security::to_lower_ascii(u_auth.role) == "guest" ||
+         security::to_lower_ascii(u_auth.username) == "guest")) {
+        blocked_reasons.push_back("Read-only access: Guest account cannot transition issues");
+        return false;
+    }
+
     auto cstmt = conn.prepare(R"SQL(
         SELECT rule_type, field_name, config_value, description
         FROM workflow_transition_rules
@@ -19714,6 +19728,36 @@ int main(int argc, char *argv[]) {
                     send_error(worker, header, "403 Forbidden",
                                "Access denied: Customer portal accounts are segregated and restricted from internal agile, board, project, and admin routes");
                     return false;
+                }
+            }
+        }
+
+        // 3. Read-Only Guest Account Guard
+        std::string method = get_header(header, "REQUEST_METHOD");
+        if (method != "GET" && method != "HEAD" && method != "OPTIONS") {
+            bool is_guest_readonly_post = (
+                path == "/api/auth/login" ||
+                path == "/api/auth/logout" ||
+                path == "/api/auth/sso/login" ||
+                path == "/api/auth/sso/callback" ||
+                path == "/api/search/jql" ||
+                path == "/api/search/validate" ||
+                path == "/api/gadgets/execute" ||
+                path == "/api/time-tracking/parse" ||
+                path == "/api/servicedesk/canned-responses/apply"
+            );
+            if (!is_guest_readonly_post) {
+                std::string token = extract_token(worker, header);
+                if (!token.empty()) {
+                    auto conn = acquire_db_connection();
+                    auto u = get_authenticated_user(conn, worker, header);
+                    if (u.authenticated &&
+                        (security::to_lower_ascii(u.role) == "guest" ||
+                         security::to_lower_ascii(u.username) == "guest")) {
+                        send_error(worker, header, "403 Forbidden",
+                                   "Read-only access: Guest account cannot modify data");
+                        return false;
+                    }
                 }
             }
         }

@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { App } from './app';
+import { ApiService } from './services/api.service';
+import { LoginComponent } from './pages/login/login.component';
 import { UiFeedbackService } from './services/ui-feedback.service';
 import { BoardCardComponent } from './components/board-card/board-card.component';
 import { EmptyStateComponent } from './components/empty-state/empty-state.component';
@@ -51,6 +53,43 @@ describe('App', () => {
 
     app.openCreateModal();
     expect(app.showCreateModal()).toBeTrue();
+  });
+
+  it('should block quick create modal for read-only guest user', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    const api = TestBed.inject(ApiService);
+    const ui = TestBed.inject(UiFeedbackService);
+    api.currentUser.set({
+      id: 99,
+      username: 'guest',
+      email: 'guest@jiralike.local',
+      display_name: 'Guest',
+      role: 'Guest',
+      avatar_color: '#6B778C',
+    });
+
+    expect(api.isGuest()).toBeTrue();
+    app.openCreateModal();
+    expect(app.showCreateModal()).toBeFalse();
+    expect(ui.toasts().some((t) => t.type === 'warning')).toBeTrue();
+    api.clearAuth();
+  });
+});
+
+describe('LoginComponent', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [LoginComponent],
+      providers: [provideRouter([]), provideHttpClient()],
+    }).compileComponents();
+  });
+
+  it('should pre-fill default guest credentials', () => {
+    const fixture = TestBed.createComponent(LoginComponent);
+    const comp = fixture.componentInstance;
+    expect(comp.username).toBe('guest');
+    expect(comp.password).toBe('guest');
   });
 });
 

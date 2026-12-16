@@ -121,6 +121,7 @@ import {
   AdminTableData,
 } from '../models/jira.models';
 import { I18nService } from './i18n.service';
+import { UiFeedbackService } from './ui-feedback.service';
 
 @Injectable({
   providedIn: 'root',
@@ -129,8 +130,13 @@ export class ApiService {
   private readonly TOKEN_KEY = 'jiralike_auth_token';
   private readonly USER_KEY = 'jiralike_auth_user';
   readonly i18n = inject(I18nService);
+  readonly ui = inject(UiFeedbackService);
 
   readonly currentUser = signal<User | null>(this.loadStoredUser());
+  readonly isGuest = computed<boolean>(() => {
+    const u = this.currentUser();
+    return !!u && (u.role?.toLowerCase() === 'guest' || u.username?.toLowerCase() === 'guest');
+  });
   readonly token = signal<string>(localStorage.getItem(this.TOKEN_KEY) || '');
   readonly setupStatus = signal<SetupStatus | null>(null);
   readonly projects = signal<Project[]>([]);
@@ -236,7 +242,16 @@ export class ApiService {
 
     if (!res.ok) {
       const errObj = data as { error?: string } | null;
-      throw new Error(errObj?.error || `HTTP ${res.status}: ${res.statusText}`);
+      const msg = errObj?.error || `HTTP ${res.status}: ${res.statusText}`;
+      if (
+        res.status === 403 &&
+        this.isGuest() &&
+        !path.includes('/api/presence') &&
+        !path.includes('/api/user/preferences')
+      ) {
+        this.ui.toast(msg, 'warning');
+      }
+      throw new Error(msg);
     }
 
     return data as T;
@@ -2943,7 +2958,7 @@ export class ApiService {
     action: 'viewing' | 'editing' | 'typing' = 'viewing',
     isActive = true
   ): Promise<void> {
-    if (!this.currentUser()) return;
+    if (!this.currentUser() || this.isGuest()) return;
     try {
       await this.request('/api/presence', {
         method: 'POST',
@@ -3272,6 +3287,21 @@ export class ApiService {
   }
 
   async updateUserPreferences(prefs: Partial<UserPreferences>): Promise<UserPreferences> {
+    if (this.isGuest()) {
+      const cur = this.currentUser()!;
+      const merged: UserPreferences = {
+        user_id: cur.id,
+        language: prefs.language || cur.preferences?.language || 'en',
+        timezone: prefs.timezone || cur.preferences?.timezone || 'UTC',
+        date_format: prefs.date_format || cur.preferences?.date_format || 'YYYY-MM-DD',
+        time_format: prefs.time_format || cur.preferences?.time_format || '24h',
+      };
+      this.i18n.setPreferences(merged);
+      const u = { ...cur, preferences: merged };
+      this.currentUser.set(u);
+      localStorage.setItem(this.USER_KEY, JSON.stringify(u));
+      return merged;
+    }
     const updated = await this.request<UserPreferences>('/api/user/preferences', {
       method: 'PUT',
       body: JSON.stringify(prefs),

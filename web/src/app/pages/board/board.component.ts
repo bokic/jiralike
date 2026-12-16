@@ -839,6 +839,7 @@ export interface SwimlaneRow {
           [item]="item"
           [col]="col"
           [colorStrip]="getCardColorStrip(item)"
+          [draggable]="!api.isGuest()"
           [isDragging]="draggedItem()?.id === item.id"
           [showComponents]="shouldShowCardField('components')"
           [showFixVersions]="shouldShowCardField('fix_versions')"
@@ -1155,7 +1156,7 @@ export interface SwimlaneRow {
       <ng-template #backlogRowTpl let-item let-bucketItems="bucketItems" let-idx="idx" let-sprintId="sprintId">
         <div
           class="backlog-row"
-          draggable="true"
+          [attr.draggable]="!api.isGuest()"
           (dragstart)="onDragStart($event, item)"
           (dragend)="onDragEnd()"
         >
@@ -2716,6 +2717,10 @@ export class BoardComponent implements OnInit, OnDestroy {
   }
 
   onDragStart(event: DragEvent, item: WorkItem): void {
+    if (this.api.isGuest()) {
+      event.preventDefault();
+      return;
+    }
     this.draggedItem.set(item);
     if (event.dataTransfer) {
       event.dataTransfer.effectAllowed = 'move';

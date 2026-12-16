@@ -22,8 +22,27 @@ inline std::string to_lower_ascii(std::string_view str) {
     return s;
 }
 
+inline bool user_is_guest(db::sqlite_db &conn,
+                          int user_id,
+                          const std::string &given_role = "",
+                          const std::string &given_username = "") {
+    if (user_id <= 0) return false;
+    std::string role = given_role;
+    std::string uname = given_username;
+    if (role.empty() && uname.empty()) {
+        auto stmt = conn.prepare("SELECT role, COALESCE(username, '') FROM users WHERE id = ?;");
+        stmt.bind_int(1, user_id);
+        if (stmt.step() == SQLITE_ROW) {
+            role = stmt.column_text(0);
+            uname = stmt.column_text(1);
+        }
+    }
+    return to_lower_ascii(role) == "guest" || to_lower_ascii(uname) == "guest";
+}
+
 inline bool user_is_admin(db::sqlite_db &conn, int user_id, const std::string &given_role = "") {
     if (user_id <= 0) return false;
+    if (user_is_guest(conn, user_id, given_role)) return false;
 
     // Portal customers are strictly segregated and can never hold admin privileges
     {
@@ -80,6 +99,9 @@ inline bool role_matches(const std::string &grant_role, const std::string &user_
     }
     if (gr == "viewers" || gr == "viewer") {
         return ur == "viewer" || ur == "viewers";
+    }
+    if (gr == "guests" || gr == "guest") {
+        return ur == "guest" || ur == "guests";
     }
     return false;
 }
@@ -237,17 +259,24 @@ inline bool has_permission(db::sqlite_db &conn,
 
     std::string user_role;
     std::string user_type = "INTERNAL";
+    std::string username;
     {
-        auto ustmt = conn.prepare("SELECT role, COALESCE(user_type, 'INTERNAL') FROM users WHERE id = ?;");
+        auto ustmt = conn.prepare("SELECT role, COALESCE(user_type, 'INTERNAL'), COALESCE(username, '') FROM users WHERE id = ?;");
         ustmt.bind_int(1, user_id);
         if (ustmt.step() == SQLITE_ROW) {
             user_role = ustmt.column_text(0);
             user_type = ustmt.column_text(1);
+            username  = ustmt.column_text(2);
         }
     }
 
     // Segregated portal customers have zero access to internal project permission schemes
     if (user_type == "PORTAL_CUSTOMER") {
+        return false;
+    }
+
+    bool is_guest = user_is_guest(conn, user_id, user_role, username);
+    if (is_guest && perm_key != "BROWSE_PROJECT") {
         return false;
     }
 
@@ -279,6 +308,9 @@ inline bool has_permission(db::sqlite_db &conn,
         std::string g_type = stmt.column_text(0);
         std::string g_val  = stmt.column_text(1);
         if (user_matches_grant(conn, user_id, user_role, g_type, g_val, project_id, reporter_id, assignee_id, lead_id, work_item_id)) {
+            return true;
+        }
+        if (is_guest && user_matches_grant(conn, user_id, "Viewer", g_type, g_val, project_id, reporter_id, assignee_id, lead_id, work_item_id)) {
             return true;
         }
     }
@@ -397,7 +429,8 @@ inline std::string build_security_filter(db::sqlite_db &conn, int user_id, const
         << "OR (lower(psg.grantee_value) IN ('developers','developer') AND lower('" << u_role_esc << "') = 'developer') "
         << "OR (lower(psg.grantee_value) IN ('qa','qa engineer') AND lower('" << u_role_esc << "') IN ('qa','qa engineer')) "
         << "OR (lower(psg.grantee_value) IN ('product managers','project manager') AND lower('" << u_role_esc << "') IN ('project manager','product manager')) "
-        << "OR (lower(psg.grantee_value) IN ('viewers','viewer') AND lower('" << u_role_esc << "') = 'viewer')"
+        << "OR (lower(psg.grantee_value) IN ('viewers','viewer') AND lower('" << u_role_esc << "') IN ('viewer','guest')) "
+        << "OR (lower(psg.grantee_value) IN ('guests','guest') AND lower('" << u_role_esc << "') IN ('guest','guests'))"
         << ")) "
         << "OR (psg.grantee_type = 'user' AND (psg.grantee_value = '" << uid_str << "' OR lower(psg.grantee_value) = lower('" << u_name_esc << "'))) "
         << "OR ((psg.grantee_type = 'reporter' OR (psg.grantee_type = 'dynamic' AND lower(psg.grantee_value) = 'reporter')) AND " << item_alias << ".reporter_id = " << uid_str << ") "
@@ -420,7 +453,8 @@ inline std::string build_security_filter(db::sqlite_db &conn, int user_id, const
         << "OR (lower(slg.grantee_value) IN ('developers','developer') AND lower('" << u_role_esc << "') = 'developer') "
         << "OR (lower(slg.grantee_value) IN ('qa','qa engineer') AND lower('" << u_role_esc << "') IN ('qa','qa engineer')) "
         << "OR (lower(slg.grantee_value) IN ('product managers','project manager') AND lower('" << u_role_esc << "') IN ('project manager','product manager')) "
-        << "OR (lower(slg.grantee_value) IN ('viewers','viewer') AND lower('" << u_role_esc << "') = 'viewer')"
+        << "OR (lower(slg.grantee_value) IN ('viewers','viewer') AND lower('" << u_role_esc << "') = 'viewer') "
+        << "OR (lower(slg.grantee_value) IN ('guests','guest') AND lower('" << u_role_esc << "') IN ('guest','guests'))"
         << ")) "
         << "OR (slg.grantee_type = 'user' AND (slg.grantee_value = '" << uid_str << "' OR lower(slg.grantee_value) = lower('" << u_name_esc << "'))) "
         << "OR ((slg.grantee_type = 'reporter' OR (slg.grantee_type = 'dynamic' AND lower(slg.grantee_value) = 'reporter')) AND " << item_alias << ".reporter_id = " << uid_str << ") "
