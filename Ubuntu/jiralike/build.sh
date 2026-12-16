@@ -12,5 +12,5 @@ cp -r DEBIAN/* "$PKG_DIR/DEBIAN/"
 cp ../../jiralike "$PKG_DIR/opt/jiralike/jiralike"
 cp ../../jiralike.service "$PKG_DIR/etc/systemd/system/jiralike.service"
 
-dpkg-deb --build "$PKG_DIR" jiralike_0.1.deb
+dpkg-deb --build "$PKG_DIR" jiralike_0.2.0.deb
 rm -rf "$PKG_DIR"

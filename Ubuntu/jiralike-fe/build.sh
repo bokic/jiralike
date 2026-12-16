@@ -8,5 +8,5 @@ cp -r DEBIAN/* "$PKG_DIR/DEBIAN/"
 (cd ../../web && npm install && npm run build)
 cp -r ../../web/dist/web/browser/* "$PKG_DIR/opt/jiralike-fe/"
 
-dpkg-deb --build "$PKG_DIR" jiralike-fe_0.1.deb
+dpkg-deb --build "$PKG_DIR" jiralike-fe_0.2.0.deb
 rm -rf "$PKG_DIR"
