@@ -2,6 +2,8 @@
 
 A fast, lightweight, self-hosted project management tool inspired by Jira. Built for teams who want powerful issue tracking and agile workflows without the clutter or licensing fees.
 
+🌐 **Live Demo**: A live demo is available for testing at **[jiralike.demo.bokic.dev](https://jiralike.demo.bokic.dev)**.
+
 ---
 
 ## ✨ Features
