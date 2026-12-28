@@ -1,0 +1,12 @@
+.git
+.gitignore
+build/
+jiralike
+db/*.db*
+blobs/*
+!blobs/.gitkeep
+web/node_modules
+web/dist
+web/.angular
+Arch/
+Ubuntu/
